@@ -1,0 +1,43 @@
+name: Publish cookbook
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: github-pages
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and check cookbook
+        run: |
+          mkdir kitchen
+          unzip -q Made-for-Seconds.zip -d kitchen
+          shopt -s nullglob
+          for f in ./*.json ./*.webp; do cp "$f" kitchen/; done
+          cd kitchen
+          python3 build.py
+          node --check app.js
+          node --check made-for-seconds/data.js
+          python3 -m venv /tmp/browsercheck
+          /tmp/browsercheck/bin/pip install playwright==1.55.0
+          python3 -m http.server 8010 > /tmp/server.log 2>&1 &
+          /tmp/browsercheck/bin/python browser.py
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: kitchen/made-for-seconds
+
+      - uses: actions/deploy-pages@v4
